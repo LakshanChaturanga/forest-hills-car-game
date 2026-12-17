@@ -1,0 +1,183 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forest Hills</title>
+<style>
+body{margin:0;overflow:hidden;background:#14231a;color:#fff;font:16px system-ui,sans-serif}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;font-style:italic;text-shadow:0 2px 4px #0008}
+.p{position:absolute;background:#08120ecc;border-radius:12px;padding:10px 16px;min-width:150px}
+#tl{left:16px;top:16px}#tr{right:16px;top:16px;text-align:right}#br{right:16px;bottom:16px;text-align:right;width:220px}
+.big{font-size:44px;font-weight:800;line-height:1}.bar{height:8px;background:#fff2;border-radius:4px;overflow:hidden;margin:3px 0 8px}.bar i{display:block;height:100%}
+#map{position:absolute;left:16px;bottom:16px;background:#08120ecc;border-radius:12px}
+#mid{position:absolute;top:28%;width:100%;text-align:center;font-size:72px;font-weight:800}
+#rs{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;min-width:0;pointer-events:auto}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:safe center;overflow-y:auto;padding:16px 16px 56px;box-sizing:border-box;background:linear-gradient(#0d1a12d9,#0d1a12f2),url(assets/logo.jpg) center/cover;text-align:center}
+.logo img{display:block;height:min(40vh,400px);max-width:90vw;object-fit:contain;border-radius:14px;box-shadow:0 8px 30px #000a}
+.msg{min-height:22px;font-size:18px;font-weight:600;color:#ffd36b}
+button{font:inherit;padding:10px 22px;min-width:240px;border:0;border-radius:4px;background:#f2a413;color:#111;cursor:pointer;transition:background .15s,transform .1s}
+button:hover{background:#ffbe3d;transform:scale(1.03)}
+#menu small{opacity:.75}
+.credit{position:fixed;left:0;right:0;bottom:14px;text-align:center;font-size:14px;letter-spacing:.08em;color:#fffc;text-shadow:0 1px 4px #000}
+</style>
+<div id="hud"><div class="p" id="tl"><div class="big" id="pos"></div><div id="tm"></div></div><div class="p" id="tr"><div id="lap"></div><div id="board"></div></div>
+<div class="p" id="br"><div class="big" id="spd"></div>km/h<div>Nitrous</div><div class="bar"><i id="nb" style="background:#3bc4ff"></i></div><div>Car health</div><div class="bar"><i id="hb" style="background:#5ee07a"></i></div></div>
+<canvas id="map" width="170" height="170"></canvas><div id="mid"></div><button id="rs">R · Respawn</button></div><div id="menu"></div>
+<script src="three.min.js"></script>
+<script>
+const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.shadowMap.enabled=true;R.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(R.domElement);
+const C=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,900),$=id=>document.getElementById(id);
+const TRACKS=[{n:'Pine Valley',r:180,w:.18,j:[.5],t:80,sky:0x9fc4dd},{n:'Cliff Run',r:210,w:.28,j:[.3,.7],t:95,sky:0xf0b98a},{n:'Misty Ridge',r:240,w:.36,j:[.22,.5,.8],t:105,sky:0x8d9ba0}];
+let S,car,pts,T,p,keys={},run=false,wasd=false,ac,eng,eg,skid,nitroG,musOn=true,musBus,musTimer,musNoise,musStep=0,musNext=0,gs=0;
+try{wasd=localStorage.wasd=='1';musOn=localStorage.music!='0'}catch(e){}
+const N=800;
+function height(u,d){let h=6*Math.sin(u*12.57)+3*Math.sin(u*31.4);for(const j of d.j){const a=u-j;if(a>-.025&&a<=0)h+=(a+.025)*200;if(a>0&&a<.07)h-=9*(1-a/.07)}return h}
+const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o));
+function build(d){T=d;S=new THREE.Scene();S.background=new THREE.Color(d.sky);S.fog=new THREE.Fog(d.sky,60,320);
+S.add(new THREE.HemisphereLight(d.sky,0x23351c,.8));const sun=new THREE.DirectionalLight(0xfff0d0,1.4);sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50});sun.castShadow=true;S.add(sun,sun.target);S.sun=sun;
+pts=[];for(let i=0;i<N;i++){const u=i/N,a=u*6.2832,r=d.r*(1+d.w*Math.sin(a*3)+d.w*.4*Math.sin(a*5));pts.push(new THREE.Vector3(Math.cos(a)*r,height(u,d),Math.sin(a)*r))}
+const strip=(off1,off2,dy,color)=>{const v=[],ix=[];for(let i=0;i<=N;i++){const a=pts[i%N],b=pts[(i+1)%N],n=new THREE.Vector3(b.z-a.z,0,a.x-b.x).normalize();for(const o of[off1,off2])v.push(a.x+n.x*o,a.y+dy,a.z+n.z*o);if(i<N){const k=i*2;ix.push(k,k+2,k+1,k+1,k+2,k+3)}}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();const m=new THREE.Mesh(g,mat(color,{side:2}));m.receiveShadow=true;S.add(m)};
+strip(-7,7,0,0x8a6a45);strip(-40,-7,-.1,0x3f6b2f);strip(7,40,-.1,0x3f6b2f);strip(-3,-1.5,.03,0x6e5236);strip(1.5,3,.03,0x6e5236);
+const n=1800,tr=new THREE.InstancedMesh(new THREE.CylinderGeometry(.4,.6,4,6),mat(0x4a3220),n),lf=new THREE.InstancedMesh(new THREE.ConeGeometry(3,9,8),mat(0x1f4d2b),n),o=new THREE.Object3D();S.trees=[];
+for(let i=0;i<n;i++){const k=Math.random()*N|0,a=pts[k],b=pts[(k+1)%N],side=Math.random()<.5?-1:1,off=side*(11+Math.random()*28),len=Math.hypot(b.x-a.x,b.z-a.z),x=a.x+(b.z-a.z)/len*off,z=a.z-(b.x-a.x)/len*off,s=.7+Math.random()*.8;
+if(pts.some((q,j)=>j%4==0&&Math.hypot(q.x-x,q.z-z)<10))continue;
+o.scale.setScalar(s);o.position.set(x,a.y+2*s,z);o.updateMatrix();tr.setMatrixAt(S.trees.length,o.matrix);o.position.y=a.y+7*s;o.updateMatrix();lf.setMatrixAt(S.trees.length,o.matrix);S.trees.push({x,y:a.y,z})}
+tr.count=lf.count=S.trees.length;tr.castShadow=lf.castShadow=true;S.add(tr,lf);
+const makeCar=paint=>{const car=new THREE.Group();const box=(c,w,h,l,x,y,z,opt)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),mat(c,opt));m.position.set(x,y,z);m.castShadow=true;car.add(m)};
+box(paint,2.2,.7,4.2,0,.9,0,{metalness:.6,roughness:.3});box(0x111a22,1.9,.7,2,0,1.6,-.3,{metalness:.8,roughness:.1});box(0xffffff,.5,.05,4.25,0,1.28,0);box(0x111111,2.3,.12,.6,0,1.7,-2);
+for(const x of[-1.15,1.15])for(const z of[-1.4,1.4]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.45,14),mat(0x151515));w.rotation.z=1.5708;w.position.set(x,.55,z);car.add(w)}
+const fl=new THREE.Mesh(new THREE.ConeGeometry(.3,2,8),new THREE.MeshBasicMaterial({color:0x44bbff}));fl.rotation.x=-1.5708;fl.position.set(0,.8,-3);car.add(fl);fl.visible=false;car.flame=fl;S.add(car);return car};
+car=makeCar(0xd7261e);S.len=0;for(let i=0;i<N;i++)S.len+=pts[i].distanceTo(pts[(i+1)%N]);
+S.ai=[['Kite',0x1e6fd7,29,-4],['Viper',0xf2c413,33,4],['Ghost',0xeeeeee,36,0]].map(([n,c,v,off])=>({n,v,off,s:6,m:makeCar(c)}));
+S.dust=[];const dg=new THREE.SphereGeometry(.4,6,4);for(let i=0;i<50;i++){const m=new THREE.Mesh(dg,new THREE.MeshBasicMaterial({color:0xb59a76,transparent:true,opacity:0}));S.add(m);S.dust.push(m)}}
+function place(r){const k=Math.floor(r.s)%N,f=r.s%1,a=pts[k],b=pts[(k+1)%N],h=Math.atan2(b.x-a.x,b.z-a.z);r.m.position.set(a.x+(b.x-a.x)*f+Math.cos(h)*r.off,a.y+(b.y-a.y)*f,a.z+(b.z-a.z)*f-Math.sin(h)*r.off);r.m.rotation.y=h}
+
+/* ---------- PHYSICS ---------- */
+// p: x,y,z position · h heading · vx,vz world velocity · vy vertical · yr yaw rate · st smoothed steering
+//    pitch,roll (+pv,rv) body angles · sp,spv suspension · vf,vl forward/sideways speed · af applied acceleration
+function reset(k){const a=pts[k],b=pts[(k+1)%N];Object.assign(p,{x:a.x,z:a.z,y:a.y,h:Math.atan2(b.x-a.x,b.z-a.z),vx:0,vz:0,vy:0,vf:0,vl:0,af:0,yr:0,st:0,pitch:0,roll:0,pv:0,rv:0,sp:0,spv:0,air:false,i:k,gear:0,shift:0})}
+//PHYS-START
+// ground height under the car (smoothly interpolated along the track) + slope along the car's heading (gs)
+function gY(){let i=p.i,a=pts[i],b=pts[(i+1)%N],tx=b.x-a.x,tz=b.z-a.z,t=((p.x-a.x)*tx+(p.z-a.z)*tz)/(tx*tx+tz*tz);
+if(t<0){b=a;i=(i-1+N)%N;a=pts[i];tx=b.x-a.x;tz=b.z-a.z;t=((p.x-a.x)*tx+(p.z-a.z)*tz)/(tx*tx+tz*tz)}
+t=Math.max(0,Math.min(1,t));
+const s=pts[(p.i-3+N)%N],e=pts[(p.i+3)%N],l=Math.hypot(e.x-s.x,e.z-s.z)||1;
+gs=(e.y-s.y)/l*(((e.x-s.x)*Math.sin(p.h)+(e.z-s.z)*Math.cos(p.h))/l);
+return a.y+(b.y-a.y)*t}
+function phys(dt,I){
+const U=I.U,D=I.D,hb=I.hb,go=I.go,nit=I.nit,off=I.off,grip=off?.6:1,ground=gY();
+let fx=Math.sin(p.h),fz=Math.cos(p.h),vf=p.vx*fx+p.vz*fz;
+// steering: smoothed input, lock shrinks with speed, tyres can only give so much lateral force (understeer at speed)
+p.st+=(I.L-I.Rt-p.st)*Math.min(1,dt*(I.L-I.Rt?7:10));
+if(!p.air){const ang=p.st*.5/(1+Math.pow(Math.abs(vf)/18,1.3));let yt=vf*Math.tan(ang)/2.8;const lim=22*grip/Math.max(Math.abs(vf),6);
+yt=Math.max(-lim,Math.min(lim,yt));
+if(hb&&Math.abs(vf)>6)yt+=p.st*1.3*Math.min(1,Math.abs(vf)/15)*(vf>0?1:-1); // handbrake flick
+p.yr+=(yt-p.yr)*Math.min(1,dt*9)}else p.yr*=1-Math.min(1,.4*dt);
+p.h+=p.yr*dt;
+fx=Math.sin(p.h);fz=Math.cos(p.h);const lx=fz,lz=-fx;vf=p.vx*fx+p.vz*fz;let vl=p.vx*lx+p.vz*lz; // velocity in the car's new frame
+if(!p.air){
+const cap=nit?66:52;let af=go*U*34*Math.max(0,1-vf/cap)+(nit?24*Math.max(0,1-vf/cap):0);
+if(D&&go){if(vf>1)af-=42*grip;else if(vf>-12)af-=14}
+if(hb&&Math.abs(vf)>.5)af-=9*Math.sign(vf);
+af-=(off?.35:.025)*vf+.0012*vf*Math.abs(vf);          // rolling + air drag
+if(Math.abs(vf)>1||U)af-=7.8*gs;                       // gravity along slopes
+vf+=af*dt;if(!U&&!D&&!nit&&Math.abs(vf)<.6)vf*=Math.max(0,1-6*dt);
+// rear grip drops with handbrake and with power + steering on loose dirt (power-slide)
+const rear=grip*(hb?.3:1-.35*U*Math.min(1,Math.abs(p.st))*(Math.abs(vf)>8?1:0));
+const dv=vl*(1-Math.exp(-9*rear*dt)),mx=26*rear*dt,dl=Math.max(-mx,Math.min(mx,dv));
+vl-=dl;vf-=Math.abs(dl)*.1*Math.sign(vf);
+p.vx=fx*vf+lx*vl;p.vz=fz*vf+lz*vl;p.af=af}
+else{p.vx*=1-.05*dt;p.vz*=1-.05*dt}
+p.vf=vf;p.vl=vl;p.x+=p.vx*dt;p.z+=p.vz*dt;
+// vertical motion, landing impact, suspension kick
+p.vy-=25*dt;const ny=p.y+p.vy*dt;
+if(ny<=ground){if(p.air&&p.vy<-8){const im=-p.vy;p.spv-=im*.5;
+if(im>12){thud(im/25);p.hp-=(im-12)*1.2;p.vx*=.9;p.vz*=.9}
+if(im>15)p.rv+=(vl>=0?1:-1)*(im-15)*.5+(Math.random()-.5)*1.2} // bad landing = body rolls
+p.vy=Math.max(-5,Math.min(14,(ground-p.y)/dt));p.y=ground;p.air=false}else{p.y=ny;p.air=ny-ground>.4}
+// body dynamics: weight transfer (pitch under accel/brake, roll in corners) with spring-dampers
+const sp=Math.hypot(p.vx,p.vz),pT=-Math.atan(p.vy/Math.max(12,sp))+(p.air?0:-p.af*.008),rT=p.air?0:p.yr*vf*.0045;
+p.pv+=(90*(pT-p.pitch)-12*p.pv)*dt;p.pitch+=p.pv*dt;
+p.rv+=(90*(rT-p.roll)-9*p.rv)*dt;p.roll+=p.rv*dt;p.roll=Math.max(-1.4,Math.min(1.4,p.roll));
+if(!p.air)p.spv+=(Math.random()-.5)*dt*Math.abs(vf)*(off?.3:.12);
+p.spv+=(-140*p.sp-11*p.spv)*dt;p.sp+=p.spv*dt}
+//PHYS-END
+
+function start(d){build(d);p={nit:100,hp:100,time:0,prog:0,di:0,cd:3,msg:0};reset(0);S.ai.forEach(place);$('hud').style.display='block';run=true;$('menu').style.display='none';stopMusic();audio()}
+
+/* ---------- AUDIO ---------- */
+function ctx(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();musBus=ac.createGain();musBus.gain.value=0;const lp=ac.createBiquadFilter();lp.frequency.value=5200;musBus.connect(lp).connect(ac.destination);
+const dl=ac.createDelay(1),fb=ac.createGain();dl.delayTime.value=.34;fb.gain.value=.32;musBus.sendDelay=dl;dl.connect(fb).connect(dl);dl.connect(musBus);
+musNoise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const c=musNoise.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}return ac}
+function noise(f){const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;s.loop=true;q.type='bandpass';q.frequency.value=f;g.gain.value=0;s.connect(q).connect(g).connect(ac.destination);s.start();return g}
+function audio(){ctx();ac.resume();if(eng)return;eng=ac.createOscillator();eg=ac.createGain();eng.type='sawtooth';const q=ac.createBiquadFilter();q.frequency.value=700;eg.gain.value=0;eng.connect(q).connect(eg).connect(ac.destination);eng.start();skid=noise(1800);nitroG=noise(600)}
+function thud(v){if(!ac)return;const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=musNoise;q.type='lowpass';q.frequency.value=300;g.gain.setValueAtTime(Math.min(1,v),ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.4);s.connect(q).connect(g).connect(ac.destination);s.start();s.stop(ac.currentTime+.45)}
+
+/* ---------- MENU THEME MUSIC (generated live, no audio files needed) ---------- */
+const mn=m=>440*Math.pow(2,(m-69)/12),BPM=132,STEP=60/BPM/4;
+const CH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],ROOT=[45,41,48,43];
+const LEAD=[[76,0,0,76,0,74,0,72,0,0,69,0,72,0,74,0],[72,0,0,72,0,69,0,72,0,0,77,0,76,0,72,0],[79,0,0,79,0,76,0,72,0,0,76,0,79,0,84,0],[83,0,0,79,0,74,0,79,0,0,83,0,79,0,74,0]];
+function tone(type,f,t,dur,vol,send){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(musBus);if(send)g.connect(musBus.sendDelay);o.start(t);o.stop(t+dur+.05)}
+function hit(t,type,f,dur,vol){const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=musNoise;q.type=type;q.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(q).connect(g).connect(musBus);s.start(t);s.stop(t+dur+.02)}
+function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(musBus);o.start(t);o.stop(t+.25)}
+function sched(s,t){const bar=(s>>4)&3,st=s&15,ch=CH[bar];
+if(st%4==0)kick(t);if(st==4||st==12)hit(t,'bandpass',1900,.16,.5);if(st%2==0)hit(t,'highpass',7000,.05,.18);if(st%4==2)hit(t,'highpass',9000,.12,.1);
+if(st%2==0)tone('sawtooth',mn(ROOT[bar]+(st%4==2?12:0)),t,STEP*1.8,.17);
+tone('square',mn(ch[st%3]+12),t,STEP*.9,.035,true);
+if(st==0)ch.forEach(n=>tone('triangle',mn(n),t,STEP*15.5,.07));
+const l=LEAD[bar][st];if(l)tone('sawtooth',mn(l),t,STEP*2.2,.07,true)}
+function startMusic(){if(!musOn||musTimer)return;try{ctx()}catch(e){return}
+musBus.gain.cancelScheduledValues(ac.currentTime);musBus.gain.setTargetAtTime(.55,ac.currentTime,.4);musStep=0;musNext=ac.currentTime+.1;
+musTimer=setInterval(()=>{while(musNext<ac.currentTime+.2){sched(musStep%64,musNext);musNext+=STEP;musStep++}},30)}
+function stopMusic(){if(!ac||!musTimer)return;clearInterval(musTimer);musTimer=0;musBus.gain.cancelScheduledValues(ac.currentTime);musBus.gain.setTargetAtTime(0,ac.currentTime,.15)}
+function unlock(){if(ac&&ac.state=='suspended')ac.resume();if(!run)startMusic()}
+addEventListener('pointerdown',unlock);
+
+function respawn(){if(!run||p.cd>0)return;reset(p.i);p.time+=3;p.msg=1.5}
+$('rs').onclick=e=>{e.target.blur();respawn()};
+function menu(msg){run=false;$('hud').style.display='none';if(eg)eg.gain.value=skid.gain.value=nitroG.gain.value=0;const m=$('menu');m.style.display='flex';
+m.innerHTML=`<div class="logo"><img src="assets/logo.jpg" alt="Forest Hills"></div><div class="msg">${msg||''}</div>`;
+const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;m.append(b)};
+TRACKS.forEach(d=>btn(`${d.n} (beat ${d.t}s)`,()=>start(d)));
+btn('Controls: '+(wasd?'WASD':'Arrow keys'),()=>{wasd=!wasd;try{localStorage.wasd=wasd?'1':'0'}catch(e){}menu()});
+btn('Music: '+(musOn?'On':'Off'),()=>{musOn=!musOn;try{localStorage.music=musOn?'1':'0'}catch(e){}menu()});
+m.insertAdjacentHTML('beforeend','<small>X nitrous · Space handbrake · R back to track · Esc menu</small><div class="credit">Created by Lakshan Chaturanga</div>');
+musOn?startMusic():stopMusic()}
+onkeydown=e=>{keys[e.code]=1;unlock();if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault();if(e.code=='Escape')menu();if(e.code=='KeyR'&&!e.repeat)respawn()};
+onkeyup=e=>keys[e.code]=0;onresize=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};
+
+/* ---------- MAIN LOOP ---------- */
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const d=Math.min((now-last)/1000,.04);last=now;if(!run){if(S)R.render(S,C);return}
+const [U,D,L,Rt]=(wasd?['KeyW','KeyS','KeyA','KeyD']:['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']).map(k=>keys[k]?1:0);
+const go=p.cd<=0;p.cd-=d;const nit=!!(go&&keys.KeyX&&p.nit>0),hb=!!keys.Space;p.nit=Math.min(100,p.nit+(nit?-35:6)*d);
+let best=1e9,bi=p.i;for(let k=-15;k<=15;k++){const j=(p.i+k+N)%N,q=(pts[j].x-p.x)**2+(pts[j].z-p.z)**2;if(q<best){best=q;bi=j}}
+let step=bi-p.i;if(step>N/2)step-=N;if(step<-N/2)step+=N;p.prog+=step;p.i=bi;const off=Math.sqrt(best)>8;
+const I={U:go?U:0,D,L,Rt,hb,nit,go,off},sub=Math.ceil(d/.01);for(let k=0;k<sub;k++)phys(d/sub,I);
+for(const t of S.trees){const dx=p.x-t.x,dz=p.z-t.z,q=Math.hypot(dx,dz);if(q<2&&q>.01&&Math.abs(p.y-t.y)<5){const nx=dx/q,nz=dz/q;p.x=t.x+nx*2;p.z=t.z+nz*2;const vn=p.vx*nx+p.vz*nz;
+if(vn<0){p.vx-=1.3*vn*nx;p.vz-=1.3*vn*nz;p.vx*=.93;p.vz*=.93;if(-vn>3){thud(-vn/30);p.hp+=vn*.6;p.yr+=(Math.random()-.5)*-vn*.15}}}}
+if(Math.sqrt(best)>38)reset(p.i);
+const spd=Math.hypot(p.vx,p.vz),slip=Math.abs(p.vl);
+if(go)p.time+=d;car.position.set(p.x,p.y+Math.max(-.25,Math.min(.25,p.sp)),p.z);car.rotation.set(p.pitch,p.h,p.roll,'YXZ');car.flame.visible=nit;
+const drift=!p.air&&(hb||off||slip>3.5)&&spd>8;
+if((drift||U&&p.vf>5)&&!p.air){const m=S.dust[p.di++%50];m.position.set(p.x-Math.sin(p.h)*2.2+Math.random()-.5,p.y+.3,p.z-Math.cos(p.h)*2.2+Math.random()-.5);m.material.opacity=drift?.7:.3;m.scale.setScalar(1)}
+S.dust.forEach(m=>{m.material.opacity=Math.max(0,m.material.opacity-d*.8);m.scale.multiplyScalar(1+d*2)});
+// engine with gears + shift dip
+const av=Math.abs(p.vf),GL=[0,14,26,38,50,90];let g=0;while(g<4&&av>GL[g+1])g++;if(g!=p.gear){if(go&&g>p.gear)p.shift=.14;p.gear=g}p.shift=Math.max(0,p.shift-d);
+eng.frequency.value=(48+Math.min(1,(av-GL[g])/(GL[g+1]-GL[g]))*95+U*14)*(p.shift>0?.8:1)+(nit?10:0);eg.gain.value=(.07+U*.05)*(p.shift>0?.5:1);
+skid.gain.value=drift?Math.min(.2,.06+slip*.02+(hb?.05:0)):0;nitroG.gain.value=nit?.3:0;
+// chase camera leans toward the direction of travel so drifts look right
+let ch=p.h;if(spd>8&&p.vf>0){let df=Math.atan2(p.vx,p.vz)-p.h;df=Math.atan2(Math.sin(df),Math.cos(df));ch+=df*.4}
+const cam=new THREE.Vector3(p.x-Math.sin(ch)*10,p.y+4.5,p.z-Math.cos(ch)*10);C.position.lerp(cam,Math.min(1,d*6));C.lookAt(p.x,p.y+1.5,p.z);C.fov+=(70+Math.min(8,spd*.12)+(nit?14:0)-C.fov)*Math.min(1,d*5);C.updateProjectionMatrix();
+S.sun.position.set(p.x+30,p.y+60,p.z+20);S.sun.target.position.copy(car.position);
+for(const r of S.ai){if(go)r.s+=r.v*(1+.08*Math.sin(p.time*.5+r.off))*d/(S.len/N);place(r);
+const dx=p.x-r.m.position.x,dz=p.z-r.m.position.z,q=Math.hypot(dx,dz);if(q>0&&q<2.8&&Math.abs(p.y-r.m.position.y)<2){p.x+=dx/q*(2.8-q);p.z+=dz/q*(2.8-q);p.vx*=.985;p.vz*=.985}}
+const rank=S.ai.map(r=>[r.n,r.s-6]).concat([['You',p.prog]]).sort((a,b)=>b[1]-a[1]),place1=rank.findIndex(r=>r[0]=='You')+1,ord=['1st','2nd','3rd','4th'][place1-1];
+$('pos').textContent=ord;$('tm').textContent=`Time ${p.time.toFixed(1)} / ${T.t}s`;$('lap').textContent=`${T.n} · ${Math.min(100,Math.max(0,p.prog/N*100))|0}%`;
+$('board').innerText=rank.map((r,i)=>`${i+1}. ${r[0]}`).join('\n');$('spd').textContent=spd*3.6|0;$('nb').style.width=Math.max(0,p.nit)+'%';$('hb').style.width=Math.max(0,p.hp)+'%';
+p.msg-=d;$('mid').textContent=p.cd>0?Math.ceil(p.cd):p.cd>-1?'GO!':p.msg>0?'Back on track +3s':'';
+const gc=$('map').getContext('2d'),k=75/(T.r*(1+T.w*1.4)),dot=(x,z,c,r)=>{gc.fillStyle=c;gc.beginPath();gc.arc(85+x*k,85+z*k,r,0,7);gc.fill()};
+gc.clearRect(0,0,170,170);for(let i=0;i<N;i+=4)dot(pts[i].x,pts[i].z,'#c9b08a',1.5);S.ai.forEach(r=>dot(r.m.position.x,r.m.position.z,'#5ab0ff',4));dot(p.x,p.z,'#ff4030',5);
+R.render(S,C);
+if(p.hp<=0)menu('Car wrecked. Try again.');else if(p.time>T.t)menu('Time up. Try again.');else if(p.prog>=N)menu(`${ord} place on ${T.n} in ${p.time.toFixed(1)}s`)}
+menu();requestAnimationFrame(loop);
+</script>
