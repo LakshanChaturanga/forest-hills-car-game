@@ -209,6 +209,7 @@ tone('square',mn(ch[st%3]+12),t,STEP*.9,rc?.03:.035,true);
 if(st==0)ch.forEach(n=>tone('triangle',mn(n),t,STEP*15.5,.07));
 const l=(rc?RLEAD:LEAD)[bar][st];if(l)tone('sawtooth',mn(l),t,STEP*2.2,rc?.06:.07,true)}
 function startMusic(mode){if(!musOn||musTimer)return;try{ctx()}catch(e){return}
+return; // old built-in synth music removed; the new tracks replace it below
 musMode=mode||'menu';STEP=60/(musMode=='race'?148:132)/4;
 musBus.gain.cancelScheduledValues(ac.currentTime);musBus.gain.setTargetAtTime(musMode=='race'?.32:.55,ac.currentTime,.4);musStep=0;musNext=ac.currentTime+.1;
 musTimer=setInterval(()=>{while(musNext<ac.currentTime+.2){sched(musStep%64,musNext);musNext+=STEP;musStep++}},30)}
