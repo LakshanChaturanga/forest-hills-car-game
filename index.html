@@ -20,7 +20,7 @@ button:hover{background:#ffbe3d;transform:scale(1.03)}
 </style>
 <div id="hud"><div class="p" id="tl"><div class="big" id="pos"></div><div id="tm"></div></div><div class="p" id="tr"><div id="lap"></div><div id="board"></div></div>
 <div class="p" id="br"><div class="big" id="spd"></div>km/h<div>Nitrous</div><div class="bar"><i id="nb" style="background:#3bc4ff"></i></div><div>Car health</div><div class="bar"><i id="hb" style="background:#5ee07a"></i></div></div>
-<canvas id="map" width="170" height="170"></canvas><div id="mid"></div><button id="rs">R · Respawn</button></div><div id="menu"></div>
+<canvas id="map" width="170" height="170"></canvas><div id="mid"></div><button id="rs">R Â· Respawn</button></div><div id="menu"></div>
 <script src="three.min.js"></script>
 <script>
 const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.shadowMap.enabled=true;R.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(R.domElement);
@@ -52,8 +52,8 @@ S.dust=[];const dg=new THREE.SphereGeometry(.4,6,4);for(let i=0;i<50;i++){const 
 function place(r){const k=Math.floor(r.s)%N,f=r.s%1,a=pts[k],b=pts[(k+1)%N],h=Math.atan2(b.x-a.x,b.z-a.z);r.m.position.set(a.x+(b.x-a.x)*f+Math.cos(h)*r.off,a.y+(b.y-a.y)*f,a.z+(b.z-a.z)*f-Math.sin(h)*r.off);r.m.rotation.y=h}
 
 /* ---------- PHYSICS ---------- */
-// p: x,y,z position · h heading · vx,vz world velocity · vy vertical · yr yaw rate · st smoothed steering
-//    pitch,roll (+pv,rv) body angles · sp,spv suspension · vf,vl forward/sideways speed · af applied acceleration
+// p: x,y,z position Â· h heading Â· vx,vz world velocity Â· vy vertical Â· yr yaw rate Â· st smoothed steering
+//    pitch,roll (+pv,rv) body angles Â· sp,spv suspension Â· vf,vl forward/sideways speed Â· af applied acceleration
 function reset(k){const a=pts[k],b=pts[(k+1)%N];Object.assign(p,{x:a.x,z:a.z,y:a.y,h:Math.atan2(b.x-a.x,b.z-a.z),vx:0,vz:0,vy:0,vf:0,vl:0,af:0,yr:0,st:0,pitch:0,roll:0,pv:0,rv:0,sp:0,spv:0,air:false,i:k,gear:0,shift:0})}
 //PHYS-START
 // ground height under the car (smoothly interpolated along the track) + slope along the car's heading (gs)
@@ -102,7 +102,7 @@ if(!p.air)p.spv+=(Math.random()-.5)*dt*Math.abs(vf)*(off?.3:.12);
 p.spv+=(-140*p.sp-11*p.spv)*dt;p.sp+=p.spv*dt}
 //PHYS-END
 
-function start(d){build(d);p={nit:100,hp:100,time:0,prog:0,di:0,cd:3,msg:0};reset(0);S.ai.forEach(place);$('hud').style.display='block';run=true;$('menu').style.display='none';stopMusic();audio()}
+function start(d){build(d);p={nit:100,hp:100,time:0,prog:0,di:0,cd:3,msg:0};reset(0);S.ai.forEach(place);$('hud').style.display='block';run=true;$('menu').style.display='none';stopMusic();audio();startMusic('race')}
 
 /* ---------- AUDIO ---------- */
 function ctx(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();musBus=ac.createGain();musBus.gain.value=0;const lp=ac.createBiquadFilter();lp.frequency.value=5200;musBus.connect(lp).connect(ac.destination);
@@ -113,23 +113,27 @@ function audio(){ctx();ac.resume();if(eng)return;eng=ac.createOscillator();eg=ac
 function thud(v){if(!ac)return;const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=musNoise;q.type='lowpass';q.frequency.value=300;g.gain.setValueAtTime(Math.min(1,v),ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.4);s.connect(q).connect(g).connect(ac.destination);s.start();s.stop(ac.currentTime+.45)}
 
 /* ---------- MENU THEME MUSIC (generated live, no audio files needed) ---------- */
-const mn=m=>440*Math.pow(2,(m-69)/12),BPM=132,STEP=60/BPM/4;
+let musMode='menu',STEP=60/132/4;const mn=m=>440*Math.pow(2,(m-69)/12);
 const CH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],ROOT=[45,41,48,43];
 const LEAD=[[76,0,0,76,0,74,0,72,0,0,69,0,72,0,74,0],[72,0,0,72,0,69,0,72,0,0,77,0,76,0,72,0],[79,0,0,79,0,76,0,72,0,0,76,0,79,0,84,0],[83,0,0,79,0,74,0,79,0,0,83,0,79,0,74,0]];
 function tone(type,f,t,dur,vol,send){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(musBus);if(send)g.connect(musBus.sendDelay);o.start(t);o.stop(t+dur+.05)}
 function hit(t,type,f,dur,vol){const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=musNoise;q.type=type;q.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(q).connect(g).connect(musBus);s.start(t);s.stop(t+dur+.02)}
 function kick(t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(musBus);o.start(t);o.stop(t+.25)}
-function sched(s,t){const bar=(s>>4)&3,st=s&15,ch=CH[bar];
-if(st%4==0)kick(t);if(st==4||st==12)hit(t,'bandpass',1900,.16,.5);if(st%2==0)hit(t,'highpass',7000,.05,.18);if(st%4==2)hit(t,'highpass',9000,.12,.1);
-if(st%2==0)tone('sawtooth',mn(ROOT[bar]+(st%4==2?12:0)),t,STEP*1.8,.17);
-tone('square',mn(ch[st%3]+12),t,STEP*.9,.035,true);
+const RCH=[[64,67,71],[60,64,67],[62,66,69],[59,63,66]],RROOT=[40,36,38,35];
+const RLEAD=[[76,0,79,0,76,0,83,0,81,0,79,0,76,0,74,0],[72,0,76,0,79,0,76,0,72,0,76,0,79,0,84,0],[74,0,78,0,81,0,78,0,74,0,78,0,81,0,86,0],[83,0,83,0,78,0,75,0,78,0,83,0,87,0,83,0]];
+function sched(s,t){const bar=(s>>4)&3,st=s&15,rc=musMode=='race',ch=(rc?RCH:CH)[bar],root=(rc?RROOT:ROOT)[bar];
+if(st%4==0)kick(t);if(rc&&st%4==2&&st%8!=2)kick(t);if(st==4||st==12)hit(t,'bandpass',1900,.16,.5);
+if(rc)hit(t,'highpass',8000,.04,st%2?.08:.16);else{if(st%2==0)hit(t,'highpass',7000,.05,.18);if(st%4==2)hit(t,'highpass',9000,.12,.1)}
+if(st%2==0)tone('sawtooth',mn(root+(st%4==2?12:0)),t,STEP*1.8,.17);
+tone('square',mn(ch[st%3]+12),t,STEP*.9,rc?.03:.035,true);
 if(st==0)ch.forEach(n=>tone('triangle',mn(n),t,STEP*15.5,.07));
-const l=LEAD[bar][st];if(l)tone('sawtooth',mn(l),t,STEP*2.2,.07,true)}
-function startMusic(){if(!musOn||musTimer)return;try{ctx()}catch(e){return}
-musBus.gain.cancelScheduledValues(ac.currentTime);musBus.gain.setTargetAtTime(.55,ac.currentTime,.4);musStep=0;musNext=ac.currentTime+.1;
+const l=(rc?RLEAD:LEAD)[bar][st];if(l)tone('sawtooth',mn(l),t,STEP*2.2,rc?.06:.07,true)}
+function startMusic(mode){if(!musOn||musTimer)return;try{ctx()}catch(e){return}
+musMode=mode||'menu';STEP=60/(musMode=='race'?148:132)/4;
+musBus.gain.cancelScheduledValues(ac.currentTime);musBus.gain.setTargetAtTime(musMode=='race'?.32:.55,ac.currentTime,.4);musStep=0;musNext=ac.currentTime+.1;
 musTimer=setInterval(()=>{while(musNext<ac.currentTime+.2){sched(musStep%64,musNext);musNext+=STEP;musStep++}},30)}
 function stopMusic(){if(!ac||!musTimer)return;clearInterval(musTimer);musTimer=0;musBus.gain.cancelScheduledValues(ac.currentTime);musBus.gain.setTargetAtTime(0,ac.currentTime,.15)}
-function unlock(){if(ac&&ac.state=='suspended')ac.resume();if(!run)startMusic()}
+function unlock(){if(ac&&ac.state=='suspended')ac.resume();startMusic(run?'race':'menu')}
 addEventListener('pointerdown',unlock);
 
 function respawn(){if(!run||p.cd>0)return;reset(p.i);p.time+=3;p.msg=1.5}
@@ -140,9 +144,9 @@ const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onc
 TRACKS.forEach(d=>btn(`${d.n} (beat ${d.t}s)`,()=>start(d)));
 btn('Controls: '+(wasd?'WASD':'Arrow keys'),()=>{wasd=!wasd;try{localStorage.wasd=wasd?'1':'0'}catch(e){}menu()});
 btn('Music: '+(musOn?'On':'Off'),()=>{musOn=!musOn;try{localStorage.music=musOn?'1':'0'}catch(e){}menu()});
-m.insertAdjacentHTML('beforeend','<small>X nitrous · Space handbrake · R back to track · Esc menu</small><div class="credit">Created by Lakshan Chaturanga</div>');
-musOn?startMusic():stopMusic()}
-onkeydown=e=>{keys[e.code]=1;unlock();if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault();if(e.code=='Escape')menu();if(e.code=='KeyR'&&!e.repeat)respawn()};
+m.insertAdjacentHTML('beforeend','<small>X nitrous Â· Space handbrake Â· R back to track Â· M music Â· Esc menu</small><div class="credit">Created by Lakshan Chaturanga</div>');
+musOn?startMusic('menu'):stopMusic()}
+onkeydown=e=>{keys[e.code]=1;unlock();if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault();if(e.code=='Escape')menu();if(e.code=='KeyR'&&!e.repeat)respawn();if(e.code=='KeyM'&&run&&!e.repeat){musOn=!musOn;try{localStorage.music=musOn?'1':'0'}catch(x){}musOn?startMusic('race'):stopMusic()}};
 onkeyup=e=>keys[e.code]=0;onresize=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};
 
 /* ---------- MAIN LOOP ---------- */
@@ -172,7 +176,7 @@ S.sun.position.set(p.x+30,p.y+60,p.z+20);S.sun.target.position.copy(car.position
 for(const r of S.ai){if(go)r.s+=r.v*(1+.08*Math.sin(p.time*.5+r.off))*d/(S.len/N);place(r);
 const dx=p.x-r.m.position.x,dz=p.z-r.m.position.z,q=Math.hypot(dx,dz);if(q>0&&q<2.8&&Math.abs(p.y-r.m.position.y)<2){p.x+=dx/q*(2.8-q);p.z+=dz/q*(2.8-q);p.vx*=.985;p.vz*=.985}}
 const rank=S.ai.map(r=>[r.n,r.s-6]).concat([['You',p.prog]]).sort((a,b)=>b[1]-a[1]),place1=rank.findIndex(r=>r[0]=='You')+1,ord=['1st','2nd','3rd','4th'][place1-1];
-$('pos').textContent=ord;$('tm').textContent=`Time ${p.time.toFixed(1)} / ${T.t}s`;$('lap').textContent=`${T.n} · ${Math.min(100,Math.max(0,p.prog/N*100))|0}%`;
+$('pos').textContent=ord;$('tm').textContent=`Time ${p.time.toFixed(1)} / ${T.t}s`;$('lap').textContent=`${T.n} Â· ${Math.min(100,Math.max(0,p.prog/N*100))|0}%`;
 $('board').innerText=rank.map((r,i)=>`${i+1}. ${r[0]}`).join('\n');$('spd').textContent=spd*3.6|0;$('nb').style.width=Math.max(0,p.nit)+'%';$('hb').style.width=Math.max(0,p.hp)+'%';
 p.msg-=d;$('mid').textContent=p.cd>0?Math.ceil(p.cd):p.cd>-1?'GO!':p.msg>0?'Back on track +3s':'';
 const gc=$('map').getContext('2d'),k=75/(T.r*(1+T.w*1.4)),dot=(x,z,c,r)=>{gc.fillStyle=c;gc.beginPath();gc.arc(85+x*k,85+z*k,r,0,7);gc.fill()};
