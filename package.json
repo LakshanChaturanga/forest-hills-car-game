@@ -1,7 +1,7 @@
 {
   "name": "forest-hills",
   "productName": "Forest Hills",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Forest Hills rally game",
   "author": "Lakshan Chaturanga",
   "main": "main.js",
@@ -17,9 +17,21 @@
     "appId": "com.lakshan.foresthills",
     "productName": "Forest Hills",
     "copyright": "Created by Lakshan Chaturanga",
-    "directories": { "buildResources": ".", "output": "dist" },
-    "files": ["index.html", "main.js", "three.min.js", "assets/**/*", "icon.ico"],
-    "win": { "target": "nsis", "icon": "icon.ico" },
+    "directories": {
+      "buildResources": ".",
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "main.js",
+      "three.min.js",
+      "assets/**/*",
+      "icon.ico"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
@@ -28,7 +40,11 @@
       "shortcutName": "Forest Hills",
       "installerIcon": "icon.ico",
       "uninstallerIcon": "icon.ico",
-      "artifactName": "ForestHills-Setup.exe"
+      "artifactName": "ForestHills-Setup.exe",
+      "installerSidebar": "installerSidebar.bmp",
+      "uninstallerSidebar": "installerSidebar.bmp",
+      "installerHeader": "installerHeader.bmp",
+      "include": "installer.nsh"
     }
   }
 }
