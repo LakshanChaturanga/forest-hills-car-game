@@ -1,7 +1,7 @@
 {
   "name": "forest-hills",
   "productName": "Forest Hills",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Forest Hills rally game",
   "author": "Lakshan Chaturanga",
   "main": "main.js",
@@ -26,7 +26,8 @@
       "main.js",
       "three.min.js",
       "assets/**/*",
-      "icon.ico"
+      "icon.ico",
+      "preload.js"
     ],
     "win": {
       "target": "nsis",
