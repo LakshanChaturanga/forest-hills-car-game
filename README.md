@@ -14,4 +14,7 @@ Windows may warn about an unknown publisher because the installer is not signed.
 `npm install` then `npm start`
 
 ## Controls
-Arrow keys or WASD (switch in menu) · X nitrous · Space handbrake · R back to track · Esc menu
+Arrow keys or WASD (switch in menu) · X nitrous · Space handbrake · R back to track · Esc menu · O ambient occlusion on/off · K water reflections on/off
+
+## Tools
+`tools/bake_pbr.py` bakes PBR textures in Blender: `blender --background --python tools/bake_pbr.py -- dirt` (output goes to `assets/textures/`).
